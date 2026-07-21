@@ -5,18 +5,32 @@ const categoryContainer = document.getElementById("cats");
 
 let courses = [];
 let filteredCourses = [];
+let selectedCategory = "All";
 
 async function loadCourses() {
+    try {
+        const response = await fetch("data/courses.json");
 
-    const response = await fetch("data/courses.json");
-    courses = await response.json();
+        if (!response.ok) {
+            throw new Error("Unable to load courses.json");
+        }
 
-    filteredCourses = [...courses];
+        courses = await response.json();
 
-    buildCategories();
-    updateStats();
-    renderCourses(filteredCourses);
+        filteredCourses = [...courses];
 
+        buildCategories();
+        updateStats();
+        renderCourses(filteredCourses);
+
+    } catch (err) {
+        console.error(err);
+
+        courseContainer.innerHTML = `
+            <h2>Failed to load courses.</h2>
+            <p>${err.message}</p>
+        `;
+    }
 }
 
 function renderCourses(list) {
@@ -24,36 +38,40 @@ function renderCourses(list) {
     courseContainer.innerHTML = "";
 
     if (list.length === 0) {
-
-        courseContainer.innerHTML =
-            "<h2>No courses found.</h2>";
-
+        courseContainer.innerHTML = "<h2>No courses found.</h2>";
         return;
     }
 
     list.forEach(course => {
 
-        const card = document.createElement("div");
+        const instructors = Array.isArray(course.instructors)
+            ? course.instructors.join(", ")
+            : "Unknown";
 
+        const rating = course.rating
+            ? Number(course.rating).toFixed(2)
+            : "N/A";
+
+        const category = course.category || "Other";
+
+        const card = document.createElement("div");
         card.className = "card";
 
         card.innerHTML = `
             <h3>${course.title}</h3>
 
-            <p><strong>Instructor:</strong>
-            ${Array.isArray(course.instructors)     ? course.instructors.join(", ")     : (course.instructors || "Unknown")}</p>
+            <p><strong>Instructor:</strong><br>${instructors}</p>
 
-            <p><strong>Category:</strong>
-            ${course.category || "General"}</p>
+            <p><strong>Category:</strong> ${category}</p>
 
-            <p class="rating">
-            ⭐ ${course.rating     ? Number(course.rating).toFixed(2)     : "N/A"}
-            </p>
+            <p><strong>Rating:</strong> ⭐ ${rating}</p>
+
+            <p><strong>Content:</strong> ${course.content_length || "-"}</p>
 
             <a class="btn"
-               href="${course.url}"
-               target="_blank">
-               Open Course
+                href="${course.url}"
+                target="_blank">
+                Open Course
             </a>
         `;
 
@@ -66,7 +84,9 @@ function renderCourses(list) {
 function updateStats() {
 
     const categories = new Set(
-        courses.map(c => c.primary_category)
+        courses
+            .map(c => c.category)
+            .filter(Boolean)
     );
 
     statsContainer.innerHTML = `
@@ -90,9 +110,11 @@ function buildCategories() {
     const categories = [
         "All",
         ...new Set(
-            courses.map(c => c.primary_category)
+            courses
+                .map(c => c.category)
+                .filter(Boolean)
         )
-    ];
+    ].sort();
 
     categoryContainer.innerHTML = "";
 
@@ -102,23 +124,23 @@ function buildCategories() {
 
         button.textContent = category;
 
-        button.onclick = () => {
+        if (category === selectedCategory) {
+            button.classList.add("active");
+        }
 
-            if (category === "All") {
+        button.addEventListener("click", () => {
 
-                filteredCourses = [...courses];
+            selectedCategory = category;
 
-            } else {
+            document
+                .querySelectorAll("#cats button")
+                .forEach(btn => btn.classList.remove("active"));
 
-                filteredCourses = courses.filter(course =>
-                    course.category === category
-                );
+            button.classList.add("active");
 
-            }
+            applyFilters();
 
-            renderCourses(filteredCourses);
-
-        };
+        });
 
         categoryContainer.appendChild(button);
 
@@ -126,18 +148,42 @@ function buildCategories() {
 
 }
 
-searchInput.addEventListener("input", function () {
+function applyFilters() {
 
-    const keyword = this.value.toLowerCase();
+    const keyword = searchInput.value
+        .toLowerCase()
+        .trim();
 
-    const results = filteredCourses.filter(course =>
+    filteredCourses = courses.filter(course => {
 
-        course.title.toLowerCase().includes(keyword)
+        const categoryMatch =
+            selectedCategory === "All" ||
+            course.category === selectedCategory;
 
-    );
+        const title =
+            (course.title || "").toLowerCase();
 
-    renderCourses(results);
+        const instructors =
+            Array.isArray(course.instructors)
+                ? course.instructors.join(" ").toLowerCase()
+                : "";
 
-});
+        const category =
+            (course.category || "").toLowerCase();
+
+        const searchMatch =
+            title.includes(keyword) ||
+            instructors.includes(keyword) ||
+            category.includes(keyword);
+
+        return categoryMatch && searchMatch;
+
+    });
+
+    renderCourses(filteredCourses);
+
+}
+
+searchInput.addEventListener("input", applyFilters);
 
 loadCourses();
