@@ -1,16 +1,143 @@
-let all=[];
-fetch('data/courses.json').then(r=>r.json()).then(d=>{all=d;render(d);});
-function render(data){
- const stats=document.getElementById('stats');
- const cats={};
- data.forEach(c=>cats[c.category]=(cats[c.category]||0)+1);
- stats.innerHTML=`<div class="stat"><b>Total Courses</b><br>${data.length}</div>
- <div class="stat"><b>Categories</b><br>${Object.keys(cats).length}</div>`;
- document.getElementById('cats').innerHTML=Object.entries(cats).sort().map(([k,v])=>`<div class='cat'>${k}<br><small>${v} courses</small></div>`).join('');
- document.getElementById('courses').innerHTML=data.map(c=>`<div class='card'><h3>${c.title}</h3><p>${(c.instructors||[]).join(', ')}</p><p>${c.category}</p><p>⭐ ${c.rating??'-'}</p><a target='_blank' href='${c.url}'>Open Course</a></div>`).join('');
+const searchInput = document.getElementById("search");
+const courseContainer = document.getElementById("courses");
+const statsContainer = document.getElementById("stats");
+const categoryContainer = document.getElementById("cats");
+
+let courses = [];
+let filteredCourses = [];
+
+async function loadCourses() {
+
+    const response = await fetch("data/courses.json");
+    courses = await response.json();
+
+    filteredCourses = [...courses];
+
+    buildCategories();
+    updateStats();
+    renderCourses(filteredCourses);
+
 }
-document.addEventListener('input',e=>{
- if(e.target.id!=='search')return;
- const q=e.target.value.toLowerCase();
- render(all.filter(c=>(c.title||'').toLowerCase().includes(q)||(c.category||'').toLowerCase().includes(q)||((c.instructors||[]).join(' ').toLowerCase().includes(q))));
+
+function renderCourses(list) {
+
+    courseContainer.innerHTML = "";
+
+    if (list.length === 0) {
+
+        courseContainer.innerHTML =
+            "<h2>No courses found.</h2>";
+
+        return;
+    }
+
+    list.forEach(course => {
+
+        const card = document.createElement("div");
+
+        card.className = "card";
+
+        card.innerHTML = `
+            <h3>${course.title}</h3>
+
+            <p><strong>Instructor:</strong>
+            ${course.instructors || "Unknown"}</p>
+
+            <p><strong>Category:</strong>
+            ${course.primary_category || "General"}</p>
+
+            <p class="rating">
+            ⭐ ${course.rating || "N/A"}
+            </p>
+
+            <a class="btn"
+               href="${course.url}"
+               target="_blank">
+               Open Course
+            </a>
+        `;
+
+        courseContainer.appendChild(card);
+
+    });
+
+}
+
+function updateStats() {
+
+    const categories = new Set(
+        courses.map(c => c.primary_category)
+    );
+
+    statsContainer.innerHTML = `
+
+        <div class="card">
+            <h3>${courses.length}</h3>
+            <p>Total Courses</p>
+        </div>
+
+        <div class="card">
+            <h3>${categories.size}</h3>
+            <p>Categories</p>
+        </div>
+
+    `;
+
+}
+
+function buildCategories() {
+
+    const categories = [
+        "All",
+        ...new Set(
+            courses.map(c => c.primary_category)
+        )
+    ];
+
+    categoryContainer.innerHTML = "";
+
+    categories.forEach(category => {
+
+        const button = document.createElement("button");
+
+        button.textContent = category;
+
+        button.onclick = () => {
+
+            if (category === "All") {
+
+                filteredCourses = [...courses];
+
+            } else {
+
+                filteredCourses = courses.filter(course =>
+                    course.primary_category === category
+                );
+
+            }
+
+            renderCourses(filteredCourses);
+
+        };
+
+        categoryContainer.appendChild(button);
+
+    });
+
+}
+
+searchInput.addEventListener("input", function () {
+
+    const keyword = this.value.toLowerCase();
+
+    const results = filteredCourses.filter(course =>
+
+        course.title.toLowerCase().includes(keyword)
+
+    );
+
+    renderCourses(results);
+
 });
+
+loadCourses();
