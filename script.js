@@ -41,13 +41,13 @@ function renderCourses(list) {
             <h3>${course.title}</h3>
 
             <p><strong>Instructor:</strong>
-            ${course.instructors || "Unknown"}</p>
+            ${Array.isArray(course.instructors)     ? course.instructors.join(", ")     : (course.instructors || "Unknown")}</p>
 
             <p><strong>Category:</strong>
-            ${course.primary_category || "General"}</p>
+            ${course.category || "General"}</p>
 
             <p class="rating">
-            ⭐ ${course.rating || "N/A"}
+            ⭐ ${course.rating     ? Number(course.rating).toFixed(2)     : "N/A"}
             </p>
 
             <a class="btn"
@@ -111,7 +111,7 @@ function buildCategories() {
             } else {
 
                 filteredCourses = courses.filter(course =>
-                    course.primary_category === category
+                    course.category === category
                 );
 
             }
